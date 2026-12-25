@@ -3,7 +3,8 @@ import java.awt.*;
 public class Main {
     public static void main(String[] args) {
         ProfileManager manager = new ProfileManager();
-        Window fenster = new Window(manager);
+        Fahrtenmanager fahrtenManager = new Fahrtenmanager();
+        Window fenster = new Window(manager, fahrtenManager);
 
 
         fenster.verbindeButton();

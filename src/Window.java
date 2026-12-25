@@ -1,3 +1,5 @@
+import com.google.gson.JsonParseException;
+
 import javax.swing.*;
 import java.awt.*;
 import java.io.IOException;
@@ -7,17 +9,19 @@ import java.util.List;
 public class Window {
     JFrame fenster = new JFrame("Taxameter");
 
-    private final JPanel leiste = new JPanel(new GridLayout(1, 3, 10, 10));
+    private final JPanel leiste = new JPanel(new GridLayout(1, 4, 10, 10));
     private final JPanel anzeige = new JPanel(new GridLayout(1, 2));
     private final JPanel haupt = new JPanel(new BorderLayout(10, 10));
     private final JPanel preisAnzeige = new JPanel(new GridLayout(2, 1));
     private final JPanel preisProMintueAnzeige = new JPanel(new GridLayout(2, 1));
-    private final JPanel profileChooserAnzeige = new JPanel(new GridLayout(1,1));
+    private final JPanel profileChooserAnzeige = new JPanel(new GridLayout(1, 3));
 
     private final JButton start = new JButton("Start");
     private final JButton stopp = new JButton("Stopp");
     private final JButton reset = new JButton("Reset");
+    private final JButton beenden = new JButton("Fahrt beenden");
     private JButton newProfile = new JButton("Neues Profil");
+    private final JButton verlauf = new JButton("Verlauf");
 
     private final JLabel zeit = new JLabel("00:00");
     private final JLabel preisLable = new JLabel("0,00€");
@@ -31,13 +35,16 @@ public class Window {
     private JComboBox<Profile> profileChooser = new JComboBox<>();
 
     private ProfileManager manager;
+    private Fahrtenmanager fahrtenManager;
 
 
-    public Window(ProfileManager manger) {
+    public Window(ProfileManager manger, Fahrtenmanager fahrtenManager) {
         this.manager = manger;
+        this.fahrtenManager = fahrtenManager;
 
         profileChooserAnzeige.add(profileChooser);
         profileChooserAnzeige.add(newProfile);
+        profileChooserAnzeige.add(verlauf);
 
         preisSlider.setMinorTickSpacing(1);
 
@@ -56,6 +63,7 @@ public class Window {
         leiste.add(start);
         leiste.add(stopp);
         leiste.add(reset);
+        leiste.add(beenden);
 
         haupt.add(profileChooserAnzeige, BorderLayout.NORTH);
         haupt.add(anzeige, BorderLayout.CENTER);
@@ -74,11 +82,13 @@ public class Window {
         start.addActionListener(e -> timer.start());
         stopp.addActionListener(e -> timer.stop());
         reset.addActionListener(e -> zurucksetzten());
+        beenden.addActionListener(e -> fahrtBeenden());
 
         preisSlider.addChangeListener(e -> changePreis());
 
         profileChooser.addActionListener(e -> profilAnwenden());
         newProfile.addActionListener(e -> profilAnlegen());
+        verlauf.addActionListener(e -> verlaufAnzeigen());
     }
 
     public void ladeProfile() {
@@ -140,8 +150,40 @@ public class Window {
         aktualisiereAnzeige();
     }
 
+    private void fahrtBeenden() {
+        timer.stop();
+        if (sek == 0) {
+            return;
+        }
+        Profile p = (Profile) profileChooser.getSelectedItem();
+        String name = p != null ? p.getName() : "ohne Profil";
+        double betrag = Math.round(berechnePreis() * 100) / 100.0;
+        try {
+            fahrtenManager.speichern(new Fahrt(name, sek, preisSlider.getValue() / 10.0, betrag));
+        } catch (IOException e) {
+            // Nicht zurücksetzen, damit die Fahrt nicht verloren geht
+            JOptionPane.showMessageDialog(fenster, "Fahrt konnte nicht gespeichert werden: " + e.getMessage(),
+                    "Fehler", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        zurucksetzten();
+    }
+
+    private void verlaufAnzeigen() {
+        try {
+            new VerlaufFenster(fenster, fahrtenManager.listen()).setVisible(true);
+        } catch (IOException | JsonParseException e) {
+            JOptionPane.showMessageDialog(fenster, "Verlauf konnte nicht geladen werden: " + e.getMessage(),
+                    "Fehler", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private double berechnePreis() {
+        return sek / 60.0 * preisSlider.getValue() / 10.0;
+    }
+
     private void aktualisiereAnzeige() {
-        double preis = sek / 60.0 * preisSlider.getValue() / 10.0;
+        double preis = berechnePreis();
         zeit.setText(String.format("%02d:%02d", sek / 60, sek % 60));
         preisLable.setText(String.format("%.2f €", preis));
     }
