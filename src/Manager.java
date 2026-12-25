@@ -17,7 +17,7 @@ public abstract class Manager<T> {
     private final List<String> unreadableFiles = new ArrayList<>();
 
     protected Manager(String folder, Class<T> type) {
-        this.folder = Path.of(folder);
+        this.folder = findFolder(folder);
         this.type = type;
     }
 
@@ -66,6 +66,14 @@ public abstract class Manager<T> {
 
     public List<String> getUnreadableFiles() {
         return List.copyOf(unreadableFiles);
+    }
+
+    private static Path findFolder(String name) {
+        Path local = Path.of(name);
+        if (Files.isDirectory(local)) {
+            return local;
+        }
+        return Path.of(System.getProperty("user.home"), "Taxameter", name);
     }
 
     private Path resolveFile(String name) {
