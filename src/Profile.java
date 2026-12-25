@@ -1,22 +1,25 @@
+import com.google.gson.annotations.SerializedName;
+
 public class Profile {
+    private String name;
+    @SerializedName(value = "pricePerMinute", alternate = "preis")
+    private double pricePerMinute;
+
+    public Profile(String name, double pricePerMinute) {
+        this.name = name;
+        this.pricePerMinute = pricePerMinute;
+    }
+
     public String getName() {
         return name;
     }
 
-    public double getPreis() {
-        return preis;
+    public double getPricePerMinute() {
+        return pricePerMinute;
     }
 
-    private String name;
-    private double preis;
-
-    public Profile(String pName, double pPreis){
-        name = pName;
-        preis = pPreis;
-    }
-
-
-    public String toString(){
+    @Override
+    public String toString() {
         return name;
     }
 }

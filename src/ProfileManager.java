@@ -5,7 +5,7 @@ public class ProfileManager extends Manager<Profile> {
     }
 
     @Override
-    protected String dateiName(Profile profil) {
-        return profil.getName();
+    protected String getFileName(Profile profile) {
+        return profile.getName();
     }
 }

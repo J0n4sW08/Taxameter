@@ -1,9 +1,7 @@
-# Kompilierte Klassen
 /out/
+*.class
 
-# Persönliche Daten der App
 /profile/
 /fahrten/
 
-# macOS
 .DS_Store

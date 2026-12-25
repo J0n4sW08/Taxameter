@@ -1,60 +1,77 @@
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public abstract class Manager<T> {
-    private final Path ordner;
-    private final Class<T> typ;
+    private final Path folder;
+    private final Class<T> type;
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
+    private final List<String> unreadableFiles = new ArrayList<>();
 
-    protected Manager(String pOrdner, Class<T> pTyp) {
-        ordner = Path.of(pOrdner);
-        typ = pTyp;
+    protected Manager(String folder, Class<T> type) {
+        this.folder = Path.of(folder);
+        this.type = type;
     }
 
-    // Jede Unterklasse legt fest, wie die Datei zu einem Objekt heißt (ohne .json)
-    protected abstract String dateiName(T objekt);
+    protected abstract String getFileName(T object);
 
-    public void speichern(T objekt) throws IOException {
-        Files.createDirectories(ordner);
-        Files.writeString(datei(dateiName(objekt)), gson.toJson(objekt));
+    public void save(T object) throws IOException {
+        Files.createDirectories(folder);
+        Files.writeString(resolveFile(getFileName(object)), gson.toJson(object));
     }
 
-    public T laden(String name) throws IOException {
-        return gson.fromJson(Files.readString(datei(name)), typ);
-    }
-
-    public List<T> listen() throws IOException {
-        List<T> objekte = new ArrayList<>();
-        if (!Files.exists(ordner)) {
-            return objekte;
+    public List<T> loadAll() throws IOException {
+        unreadableFiles.clear();
+        List<T> objects = new ArrayList<>();
+        if (!Files.exists(folder)) {
+            return objects;
         }
-        try (DirectoryStream<Path> dateien = Files.newDirectoryStream(ordner, "*.json")) {
-            for (Path path : dateien) {
-                objekte.add(gson.fromJson(Files.readString(path), typ));
+
+        List<Path> files = new ArrayList<>();
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(folder, "*.json")) {
+            stream.forEach(files::add);
+        }
+        Collections.sort(files);
+
+        for (Path file : files) {
+            try {
+                T object = gson.fromJson(Files.readString(file), type);
+                if (object == null || getFileName(object) == null) {
+                    unreadableFiles.add(file.toString());
+                } else {
+                    objects.add(object);
+                }
+            } catch (IOException | JsonParseException e) {
+                unreadableFiles.add(file.toString());
             }
         }
-        return objekte;
+        return objects;
     }
 
-    private Path datei(String name) {
+    public boolean exists(String name) {
+        return Files.exists(resolveFile(name));
+    }
+
+    public void delete(T object) throws IOException {
+        Files.deleteIfExists(resolveFile(getFileName(object)));
+    }
+
+    public List<String> getUnreadableFiles() {
+        return List.copyOf(unreadableFiles);
+    }
+
+    private Path resolveFile(String name) {
         if (!name.matches("[\\p{L}0-9 _-]+")) {
-            throw new IllegalArgumentException("Unvalid name " + name);
+            throw new IllegalArgumentException("Invalid name: " + name);
         }
-        return ordner.resolve(name + ".json");
-    }
-
-    public void loeschen(T objekt) throws IOException{
-        Files.deleteIfExists(datei(dateiName(objekt)));
-    }
-
-    public boolean existiert(String name) {
-        return Files.exists(datei(name));
+        return folder.resolve(name + ".json");
     }
 }
