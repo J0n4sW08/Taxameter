@@ -14,7 +14,7 @@ public class Window {
     private final JPanel haupt = new JPanel(new BorderLayout(10, 10));
     private final JPanel preisAnzeige = new JPanel(new GridLayout(2, 1));
     private final JPanel preisProMintueAnzeige = new JPanel(new GridLayout(2, 1));
-    private final JPanel profileChooserAnzeige = new JPanel(new GridLayout(1, 3));
+    private final JPanel profileChooserAnzeige = new JPanel(new GridLayout(1, 5));
 
     private final JButton start = new JButton("Start");
     private final JButton stopp = new JButton("Stopp");
@@ -22,6 +22,8 @@ public class Window {
     private final JButton beenden = new JButton("Fahrt beenden");
     private JButton newProfile = new JButton("Neues Profil");
     private final JButton verlauf = new JButton("Verlauf");
+    private JButton deleteProfile = new JButton("Profil Löschen");
+    private  JButton savePrize = new JButton("Preis speichern");
 
     private final JLabel zeit = new JLabel("00:00");
     private final JLabel preisLable = new JLabel("0,00€");
@@ -42,6 +44,8 @@ public class Window {
         this.manager = manger;
         this.fahrtenManager = fahrtenManager;
 
+        profileChooserAnzeige.add(savePrize);
+        profileChooserAnzeige.add(deleteProfile);
         profileChooserAnzeige.add(profileChooser);
         profileChooserAnzeige.add(newProfile);
         profileChooserAnzeige.add(verlauf);
@@ -89,6 +93,49 @@ public class Window {
         profileChooser.addActionListener(e -> profilAnwenden());
         newProfile.addActionListener(e -> profilAnlegen());
         verlauf.addActionListener(e -> verlaufAnzeigen());
+
+        savePrize.addActionListener(e -> preisSpeichern());
+        deleteProfile.addActionListener(e -> {
+            try {
+                profilLoeschen();
+            } catch (IOException ex) {
+                throw new RuntimeException(ex);
+            }
+        });
+    }
+    public void preisSpeichern(){
+        Profile p = (Profile) profileChooser.getSelectedItem();
+        if ( p == null){
+            return;
+        }
+        try {
+            manager.speichern(new Profile(p.getName(), preisSlider.getValue() / 10.0));
+            ladeProfile();
+            waehleProfil(p.getName());
+
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(fenster, "Konnte nicht gespeichert werden.");
+        }
+    }
+    public void profilLoeschen() throws IOException {
+        Profile a = (Profile) profileChooser.getSelectedItem();
+        if (a == null) {
+            return;
+        }
+        if (sek > 0 || timer.isRunning()) {
+            JOptionPane.showMessageDialog(fenster, "Bitte zuerst die Fahrt Beenden.");
+            return;
+        }
+
+        int antwort = JOptionPane.showConfirmDialog(fenster, a.getName() + " wirklich löschen?", "Profil löschen", JOptionPane.YES_NO_OPTION);
+        if (antwort != JOptionPane.YES_OPTION) {
+            return;
+        }
+        else {
+            manager.loeschen(a);
+        }
+        ladeProfile();
+
     }
 
     public void ladeProfile() {
@@ -116,11 +163,17 @@ public class Window {
         }
         name = name.trim();
         try {
+            if (manager.existiert(name)){
+                JOptionPane.showMessageDialog(fenster, "Das Profil \"" + name + "\" gibt es schon.");
+                return;
+            }
             manager.speichern(new Profile(name, preisSlider.getValue() / 10.0));
             ladeProfile();
             waehleProfil(name);
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        } catch (IllegalArgumentException e) {
+            JOptionPane.showMessageDialog(fenster, "Ungültiger Name. Erlaubt sind buchstaben, Ziffern, Leerzeichen, _ und -.");
+        }catch (IOException e){
+            JOptionPane.showMessageDialog(fenster, "Profil konnte nicht gespeichert werden.");
         }
     }
 

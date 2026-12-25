@@ -49,4 +49,12 @@ public abstract class Manager<T> {
         }
         return ordner.resolve(name + ".json");
     }
+
+    public void loeschen(T objekt) throws IOException{
+        Files.deleteIfExists(datei(dateiName(objekt)));
+    }
+
+    public boolean existiert(String name) {
+        return Files.exists(datei(name));
+    }
 }
