@@ -6,28 +6,22 @@ import java.util.List;
 public class MainWindow {
     private final JFrame frame = new JFrame("Taximeter");
 
-    private final JPanel mainPanel = new JPanel(new BorderLayout(10, 10));
-    private final JPanel profilePanel = new JPanel(new GridLayout(1, 5));
-    private final JPanel displayPanel = new JPanel(new GridLayout(1, 2));
-    private final JPanel pricePanel = new JPanel(new GridLayout(2, 1));
-    private final JPanel pricePerMinutePanel = new JPanel(new GridLayout(2, 1));
-    private final JPanel controlPanel = new JPanel(new GridLayout(1, 4, 10, 10));
-
     private final JComboBox<Profile> profileChooser = new JComboBox<>();
-    private final JButton newProfileButton = new JButton("New profile");
-    private final JButton savePriceButton = new JButton("Save price");
-    private final JButton deleteProfileButton = new JButton("Delete profile");
-    private final JButton historyButton = new JButton("History");
+    private final JButton newProfileButton = new RoundedButton("New profile", RoundedButton.Style.SECONDARY);
+    private final JButton savePriceButton = new RoundedButton("Save price", RoundedButton.Style.SECONDARY);
+    private final JButton deleteProfileButton = new RoundedButton("Delete profile", RoundedButton.Style.DANGER);
+    private final JButton historyButton = new RoundedButton("History", RoundedButton.Style.SECONDARY);
 
-    private final JLabel timeLabel = new JLabel("00:00");
-    private final JLabel priceLabel = new JLabel("0.00 €");
-    private final JLabel pricePerMinuteLabel = new JLabel("0.00 € per minute");
+    private final JLabel statusLabel = Theme.label("Ready", Font.BOLD, 14, Theme.TEXT_MUTED);
+    private final JLabel priceLabel = Theme.label("0.00 €", Font.BOLD, 84, Theme.ACCENT);
+    private final JLabel timeLabel = Theme.label("00:00", Font.BOLD, 34, Theme.TEXT);
+    private final JLabel pricePerMinuteLabel = Theme.label("0.00 € per minute", Font.BOLD, 18, Theme.TEXT);
     private final JSlider priceSlider = new JSlider(0, 100, 1);
 
-    private final JButton startButton = new JButton("Start");
-    private final JButton stopButton = new JButton("Stop");
-    private final JButton resetButton = new JButton("Reset");
-    private final JButton finishButton = new JButton("Finish ride");
+    private final JButton startButton = new RoundedButton("Start", RoundedButton.Style.PRIMARY);
+    private final JButton stopButton = new RoundedButton("Stop", RoundedButton.Style.SECONDARY);
+    private final JButton resetButton = new RoundedButton("Reset", RoundedButton.Style.SECONDARY);
+    private final RoundedButton finishButton = new RoundedButton("Finish ride", RoundedButton.Style.SECONDARY);
 
     private final Stopwatch stopwatch = new Stopwatch();
     private final Timer refreshTimer = new Timer(200, e -> updateDisplay());
@@ -47,30 +41,78 @@ public class MainWindow {
     }
 
     private void buildLayout() {
-        profilePanel.add(profileChooser);
-        profilePanel.add(newProfileButton);
-        profilePanel.add(savePriceButton);
-        profilePanel.add(deleteProfileButton);
-        profilePanel.add(historyButton);
+        ModernComboBoxUI.apply(profileChooser);
+        priceSlider.setUI(new ModernSliderUI(priceSlider));
+        priceSlider.setOpaque(false);
 
-        pricePerMinutePanel.add(priceSlider);
-        pricePerMinutePanel.add(pricePerMinuteLabel);
+        JPanel settingsAndControls = createPanel(new BorderLayout(0, 16));
+        settingsAndControls.add(createSettingsPanel(), BorderLayout.CENTER);
+        settingsAndControls.add(createControlPanel(), BorderLayout.SOUTH);
 
-        pricePanel.add(priceLabel);
-        pricePanel.add(pricePerMinutePanel);
+        JPanel mainPanel = new JPanel(new BorderLayout(0, 16));
+        mainPanel.setBackground(Theme.BACKGROUND);
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 24, 24, 24));
+        mainPanel.add(createHeader(), BorderLayout.NORTH);
+        mainPanel.add(createMeterPanel(), BorderLayout.CENTER);
+        mainPanel.add(settingsAndControls, BorderLayout.SOUTH);
+        frame.setContentPane(mainPanel);
+    }
 
-        displayPanel.add(timeLabel);
-        displayPanel.add(pricePanel);
+    private JPanel createHeader() {
+        JPanel header = createPanel(new BorderLayout());
+        header.add(Theme.label("Taximeter", Font.BOLD, 26, Theme.TEXT), BorderLayout.WEST);
+        header.add(historyButton, BorderLayout.EAST);
+        return header;
+    }
 
-        controlPanel.add(startButton);
-        controlPanel.add(stopButton);
-        controlPanel.add(resetButton);
-        controlPanel.add(finishButton);
+    private JPanel createMeterPanel() {
+        JPanel values = createPanel(new GridBagLayout());
+        GridBagConstraints constraints = new GridBagConstraints();
+        constraints.gridx = 0;
+        values.add(statusLabel, constraints);
+        values.add(priceLabel, constraints);
+        values.add(timeLabel, constraints);
 
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        mainPanel.add(profilePanel, BorderLayout.NORTH);
-        mainPanel.add(displayPanel, BorderLayout.CENTER);
-        mainPanel.add(controlPanel, BorderLayout.SOUTH);
+        JPanel meter = new RoundedPanel(new BorderLayout());
+        meter.add(values, BorderLayout.CENTER);
+        return meter;
+    }
+
+    private JPanel createSettingsPanel() {
+        JPanel profileButtons = createPanel(new GridLayout(1, 2, 10, 0));
+        profileButtons.add(newProfileButton);
+        profileButtons.add(deleteProfileButton);
+
+        JPanel profileRow = createPanel(new BorderLayout(10, 0));
+        profileRow.add(profileChooser, BorderLayout.CENTER);
+        profileRow.add(profileButtons, BorderLayout.EAST);
+
+        JPanel priceRow = createPanel(new BorderLayout(16, 0));
+        pricePerMinuteLabel.setPreferredSize(new Dimension(190, 42));
+        priceRow.add(pricePerMinuteLabel, BorderLayout.WEST);
+        priceRow.add(priceSlider, BorderLayout.CENTER);
+        priceRow.add(savePriceButton, BorderLayout.EAST);
+
+        JPanel settings = new RoundedPanel(new GridLayout(2, 1, 0, 14));
+        settings.add(profileRow);
+        settings.add(priceRow);
+        return settings;
+    }
+
+    private JPanel createControlPanel() {
+        JPanel controls = createPanel(new GridLayout(1, 4, 12, 0));
+        for (JButton button : List.of(startButton, stopButton, resetButton, finishButton)) {
+            button.setFont(Theme.font(Font.BOLD, 16));
+            button.setPreferredSize(new Dimension(150, 54));
+            controls.add(button);
+        }
+        return controls;
+    }
+
+    private JPanel createPanel(LayoutManager layout) {
+        JPanel panel = new JPanel(layout);
+        panel.setOpaque(false);
+        return panel;
     }
 
     private void connectListeners() {
@@ -89,9 +131,9 @@ public class MainWindow {
     }
 
     private void showFrame() {
-        frame.add(mainPanel);
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(800, 600);
+        frame.setSize(860, 660);
+        frame.setMinimumSize(new Dimension(760, 600));
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
     }
@@ -99,6 +141,7 @@ public class MainWindow {
     private void startRide() {
         stopwatch.start();
         refreshTimer.start();
+        updateDisplay();
     }
 
     private void stopRide() {
@@ -139,6 +182,22 @@ public class MainWindow {
         int seconds = stopwatch.getSeconds();
         timeLabel.setText(String.format("%02d:%02d", seconds / 60, seconds % 60));
         priceLabel.setText(String.format("%.2f €", calculatePrice(seconds)));
+        updateControls(seconds);
+    }
+
+    private void updateControls(int seconds) {
+        boolean running = stopwatch.isRunning();
+        boolean started = running || seconds > 0;
+
+        startButton.setText(started ? "Resume" : "Start");
+        startButton.setEnabled(!running);
+        stopButton.setEnabled(running);
+        resetButton.setEnabled(started);
+        finishButton.setEnabled(started);
+        finishButton.setStyle(running ? RoundedButton.Style.PRIMARY : RoundedButton.Style.SECONDARY);
+
+        statusLabel.setText(running ? "Running" : started ? "Paused" : "Ready");
+        statusLabel.setForeground(running ? Theme.SUCCESS : Theme.TEXT_MUTED);
     }
 
     private double getPricePerMinute() {
@@ -169,7 +228,7 @@ public class MainWindow {
     }
 
     private void createProfile() {
-        String name = JOptionPane.showInputDialog(frame, "Profile name:");
+        String name = Dialogs.askText(frame, "New profile", "Profile name", "Create");
         if (name == null) {
             return;
         }
@@ -213,9 +272,7 @@ public class MainWindow {
             return;
         }
 
-        int answer = JOptionPane.showConfirmDialog(frame, "Really delete " + profile.getName() + "?",
-                "Delete profile", JOptionPane.YES_NO_OPTION);
-        if (answer != JOptionPane.YES_OPTION) {
+        if (!Dialogs.confirm(frame, "Delete profile", "Really delete " + profile.getName() + "?", "Delete")) {
             return;
         }
         try {
@@ -256,10 +313,10 @@ public class MainWindow {
     }
 
     private void showMessage(String message) {
-        JOptionPane.showMessageDialog(frame, message);
+        Dialogs.showMessage(frame, "Taximeter", message);
     }
 
     private void showError(String message) {
-        JOptionPane.showMessageDialog(frame, message, "Error", JOptionPane.ERROR_MESSAGE);
+        Dialogs.showMessage(frame, "Error", message);
     }
 }

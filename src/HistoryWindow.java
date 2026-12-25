@@ -1,5 +1,7 @@
 import javax.swing.*;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -18,17 +20,29 @@ public class HistoryWindow extends JDialog {
     public HistoryWindow(JFrame owner, List<Ride> rides) {
         super(owner, "History", true);
 
-        JPanel main = new JPanel(new BorderLayout(10, 10));
-        main.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-        main.add(withTitle("Rides", createRidesTable(rides)), BorderLayout.CENTER);
+        JButton closeButton = new RoundedButton("Close", RoundedButton.Style.SECONDARY);
+        closeButton.addActionListener(e -> dispose());
 
-        JScrollPane totals = withTitle("Total per profile", createTotalsTable(rides));
-        totals.setPreferredSize(new Dimension(0, 170));
+        JPanel header = new JPanel(new BorderLayout());
+        header.setOpaque(false);
+        header.add(Theme.label("History", Font.BOLD, 22, Theme.TEXT), BorderLayout.WEST);
+        header.add(closeButton, BorderLayout.EAST);
+
+        JPanel main = new JPanel(new BorderLayout(0, 16));
+        main.setBackground(Theme.BACKGROUND);
+        main.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        main.add(header, BorderLayout.NORTH);
+        main.add(createCard("Rides", createRidesTable(rides)), BorderLayout.CENTER);
+
+        JPanel totals = createCard("Total per profile", createTotalsTable(rides));
+        totals.setPreferredSize(new Dimension(0, 200));
         main.add(totals, BorderLayout.SOUTH);
 
-        add(main);
+        getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke("ESCAPE"),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        setContentPane(main);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-        setSize(700, 500);
+        setSize(780, 620);
         setLocationRelativeTo(owner);
     }
 
@@ -41,7 +55,9 @@ public class HistoryWindow extends JDialog {
             model.addRow(new Object[]{formatDate(ride.getDate()), ride.getProfileName(), formatDuration(ride.getSeconds()),
                     formatEuro(ride.getPricePerMinute()), formatEuro(ride.getAmount())});
         }
-        return new JTable(model);
+        JTable table = createTable(model);
+        table.getColumnModel().getColumn(0).setPreferredWidth(170);
+        return table;
     }
 
     private JTable createTotalsTable(List<Ride> rides) {
@@ -60,7 +76,7 @@ public class HistoryWindow extends JDialog {
             }
             model.addRow(new Object[]{entry.getKey(), entry.getValue().size(), formatDuration(seconds), formatEuro(total)});
         }
-        return new JTable(model);
+        return createTable(model);
     }
 
     private DefaultTableModel createModel(String... columns) {
@@ -72,10 +88,63 @@ public class HistoryWindow extends JDialog {
         };
     }
 
-    private JScrollPane withTitle(String title, JTable table) {
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setBorder(BorderFactory.createTitledBorder(title));
-        return scroll;
+    private JTable createTable(DefaultTableModel model) {
+        JTable table = new JTable(model);
+        table.setFont(Theme.font(Font.PLAIN, 14));
+        table.setForeground(Theme.TEXT);
+        table.setBackground(Theme.SURFACE);
+        table.setSelectionForeground(Theme.TEXT);
+        table.setSelectionBackground(Theme.SURFACE_RAISED);
+        table.setRowHeight(34);
+        table.setShowGrid(false);
+        table.setIntercellSpacing(new Dimension(0, 0));
+        table.setFillsViewportHeight(true);
+        table.setDefaultRenderer(Object.class, createCellRenderer(Theme.TEXT, Font.PLAIN));
+
+        JTableHeader header = table.getTableHeader();
+        header.setDefaultRenderer(createCellRenderer(Theme.TEXT_MUTED, Font.BOLD));
+        header.setBackground(Theme.SURFACE);
+        header.setReorderingAllowed(false);
+        header.setPreferredSize(new Dimension(0, 32));
+        return table;
+    }
+
+    private DefaultTableCellRenderer createCellRenderer(Color color, int fontStyle) {
+        return new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean selected,
+                                                           boolean focused, int row, int column) {
+                super.getTableCellRendererComponent(table, value, selected, false, row, column);
+                setFont(Theme.font(fontStyle, 14));
+                setForeground(color);
+                setBackground(selected ? Theme.SURFACE_RAISED : Theme.SURFACE);
+                setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+                setHorizontalAlignment(isText(table.getColumnName(column)) ? LEFT : RIGHT);
+                return this;
+            }
+        };
+    }
+
+    private boolean isText(String columnName) {
+        return columnName.equals("Date") || columnName.equals("Profile");
+    }
+
+    private JPanel createCard(String title, JTable table) {
+        JPanel card = new RoundedPanel(new BorderLayout(0, 10));
+        card.add(Theme.label(title, Font.BOLD, 18, Theme.TEXT), BorderLayout.NORTH);
+        if (table.getRowCount() == 0) {
+            card.add(Theme.label("No rides yet", Font.PLAIN, 14, Theme.TEXT_MUTED), BorderLayout.CENTER);
+            return card;
+        }
+
+        JScrollPane scrollPane = new JScrollPane(table);
+        ModernScrollBarUI.apply(scrollPane);
+        scrollPane.setBackground(Theme.SURFACE);
+        scrollPane.getViewport().setBackground(Theme.SURFACE);
+        scrollPane.setColumnHeaderView(table.getTableHeader());
+        scrollPane.getColumnHeader().setBackground(Theme.SURFACE);
+        card.add(scrollPane, BorderLayout.CENTER);
+        return card;
     }
 
     private String formatDate(String saved) {
