@@ -1,5 +1,8 @@
 import javax.swing.*;
 import java.awt.*;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Window {
     JFrame fenster = new JFrame("Taxameter");
@@ -9,10 +12,12 @@ public class Window {
     private final JPanel haupt = new JPanel(new BorderLayout(10, 10));
     private final JPanel preisAnzeige = new JPanel(new GridLayout(2, 1));
     private final JPanel preisProMintueAnzeige = new JPanel(new GridLayout(2, 1));
+    private final JPanel profileChooserAnzeige = new JPanel(new GridLayout(1,1));
 
     private final JButton start = new JButton("Start");
     private final JButton stopp = new JButton("Stopp");
     private final JButton reset = new JButton("Reset");
+    private JButton newProfile = new JButton("Neues Profil");
 
     private final JLabel zeit = new JLabel("00:00");
     private final JLabel preisLable = new JLabel("0,00€");
@@ -23,7 +28,17 @@ public class Window {
     private int sek = 0;
     private final Timer timer = new Timer(1000, e -> tick());
 
-    public Window() {
+    private JComboBox<Profile> profileChooser = new JComboBox<>();
+
+    private ProfileManager manager;
+
+
+    public Window(ProfileManager manger) {
+        this.manager = manger;
+
+        profileChooserAnzeige.add(profileChooser);
+        profileChooserAnzeige.add(newProfile);
+
         preisSlider.setMinorTickSpacing(1);
 
         haupt.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
@@ -42,6 +57,7 @@ public class Window {
         leiste.add(stopp);
         leiste.add(reset);
 
+        haupt.add(profileChooserAnzeige, BorderLayout.NORTH);
         haupt.add(anzeige, BorderLayout.CENTER);
         haupt.add(leiste, BorderLayout.SOUTH);
 
@@ -50,6 +66,8 @@ public class Window {
         fenster.setSize(800, 600);
         fenster.setLocationRelativeTo(null);
         fenster.setVisible(true);
+
+
     }
 
     public void verbindeButton() {
@@ -58,6 +76,51 @@ public class Window {
         reset.addActionListener(e -> zurucksetzten());
 
         preisSlider.addChangeListener(e -> changePreis());
+
+        profileChooser.addActionListener(e -> profilAnwenden());
+        newProfile.addActionListener(e -> profilAnlegen());
+    }
+
+    public void ladeProfile() {
+        profileChooser.removeAllItems();
+        try {
+            for (Profile p : manager.listen()){
+                profileChooser.addItem(p);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public void profilAnwenden(){
+        Profile p = (Profile) profileChooser.getSelectedItem();
+        if (p != null) {
+            preisSlider.setValue((int) Math.round(p.getPreis() * 10));
+        }
+    }
+
+    public void profilAnlegen(){
+        String name = JOptionPane.showInputDialog(fenster, "Name of Profile");
+        if (name == null){
+            return;
+        }
+        name = name.trim();
+        try {
+            manager.speichern(new Profile(name, preisSlider.getValue() / 10.0));
+            ladeProfile();
+            waehleProfil(name);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public void waehleProfil(String name){
+        for (int i = 0; i < profileChooser.getItemCount(); i++) {
+            if (profileChooser.getItemAt(i).getName().equals(name)){
+                profileChooser.setSelectedIndex(i);
+                return;
+            }
+        }
     }
 
     public void changePreis() {
