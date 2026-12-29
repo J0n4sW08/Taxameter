@@ -2,6 +2,8 @@
 
 A small taximeter that charges by time, with profiles and a ride history.
 
+##AI was used to look over my code and make small changes and to do the whole ui stuff because i wanted to focus on improving my “backend” skills :)
+
 ## Try it
 
 1. Install [Java 17 or newer](https://adoptium.net/temurin/releases/) if you don't have it.
